@@ -1,0 +1,2076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BALLAST — Isometric Weight-Shifting Puzzle</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-deep: #070b16;
+      --panel: rgba(15, 23, 42, 0.84);
+      --border: rgba(148, 163, 184, 0.18);
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #16203c 0%, #090e1d 68%, #040710 100%);
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .glass-panel {
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+    }
+    .btn-game {
+      transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-game:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+    .btn-game:active:not(:disabled) {
+      transform: translateY(1px) scale(0.97);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .bg-grid {
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.94) translateY(6px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    /* Custom scrollbar for dropdowns and modals */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.7); }
+  </style>
+</head>
+<body class="bg-grid flex flex-col h-screen w-screen overflow-hidden">
+
+  <!-- TOP HUD -->
+  <header class="w-full px-3 sm:px-5 pt-2.5 pb-1.5 z-20 shrink-0">
+    <div class="max-w-7xl w-full mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand + Level Selector Dropdown -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-amber-400/20 via-cyan-400/15 to-indigo-500/30 border border-amber-300/35 flex items-center justify-center shadow-lg shadow-amber-500/10">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <rect x="4" y="3" width="16" height="9" rx="2" stroke="#38bdf8" stroke-width="1.6" fill="rgba(56,189,248,0.1)"/>
+            <rect x="4" y="12" width="16" height="9" rx="2" stroke="#fbbf24" stroke-width="1.6" fill="rgba(251,191,36,0.12)"/>
+            <circle cx="12" cy="16.5" r="3.2" fill="url(#logoBall)"/>
+            <defs>
+              <radialGradient id="logoBall" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#fef3c7"/>
+                <stop offset="50%" stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#78350f"/>
+              </radialGradient>
+            </defs>
+          </svg>
+        </div>
+
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-widest text-white">BALLAST</h1>
+            <!-- Level Dropdown Trigger -->
+            <div class="relative">
+              <button id="btnLevelMenu" class="btn-game flex items-center gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-500/25 hover:bg-indigo-500/35 text-indigo-100 border border-indigo-400/40">
+                <span id="levelBadge">LVL 1 • First Overhang</span>
+                <span class="text-[10px] opacity-80">▾</span>
+              </button>
+              <!-- Dropdown Panel -->
+              <div id="levelDropdown" class="hidden absolute left-0 mt-2 w-72 sm:w-80 max-h-96 overflow-y-auto glass-panel rounded-2xl p-2 z-50 border border-slate-600/50 animate-pop">
+                <div class="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 flex justify-between">
+                  <span>Campaign (14 Verified Levels)</span>
+                  <span id="progressSummary" class="text-emerald-400">0/14</span>
+                </div>
+                <div id="levelDropdownList" class="flex flex-col gap-1 mt-1"></div>
+                <div id="customLevelsSection" class="hidden mt-2 pt-2 border-t border-slate-700/70">
+                  <div class="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-cyan-300">Saved Custom Levels</div>
+                  <div id="customLevelsList" class="flex flex-col gap-1 mt-1"></div>
+                </div>
+              </div>
+            </div>
+            <!-- Test Mode Badge -->
+            <button id="btnExitTest" class="hidden btn-game text-[11px] font-bold px-2.5 py-1 rounded-full bg-fuchsia-500/25 hover:bg-fuchsia-500/40 text-fuchsia-200 border border-fuchsia-400/45">
+              ← Back to Editor
+            </button>
+          </div>
+          <p id="levelTip" class="text-[11px] sm:text-xs text-slate-300/90 leading-tight max-w-xl truncate">
+            Tip flat to let the hollow half overhang empty space, then stand up across the gap.
+          </p>
+        </div>
+      </div>
+
+      <!-- Right HUD: Status Pill, Moves/Par, Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2 ml-auto flex-wrap justify-end">
+        <!-- Live Block Status Pill -->
+        <div id="blockStatusPill" class="glass-panel rounded-full px-3 py-1.5 flex items-center gap-2 text-[11px] font-bold tracking-wide border border-amber-400/35 text-amber-100">
+          <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-amber-200 to-amber-500 shadow shadow-amber-400/70"></span>
+          <span id="blockStatusText">UPRIGHT • Ball at Base</span>
+        </div>
+
+        <!-- Moves / Par -->
+        <div class="glass-panel rounded-xl px-2.5 py-1 flex items-center gap-2.5">
+          <div class="text-center">
+            <div class="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Moves</div>
+            <div id="movesVal" class="font-mono-num text-sm font-bold text-white leading-none">0</div>
+          </div>
+          <div class="h-5 w-px bg-slate-700/70"></div>
+          <div class="text-center">
+            <div class="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Par</div>
+            <div id="parVal" class="font-mono-num text-sm font-bold text-emerald-400 leading-none">-</div>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-1">
+          <button id="btnUndo" title="Undo (Z)" class="btn-game glass-panel hover:bg-slate-700/70 text-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold">↺</button>
+          <button id="btnRestart" title="Restart (R)" class="btn-game glass-panel hover:bg-slate-700/70 text-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold">⟳</button>
+          <button id="btnHint" title="Optimal Hint (H)" class="btn-game glass-panel hover:bg-amber-500/25 hover:border-amber-400/50 text-amber-300 rounded-xl px-2.5 py-2 text-xs font-semibold flex items-center gap-1">
+            <span>✦</span><span class="hidden sm:inline">Hint</span>
+          </button>
+          <button id="btnEditor" title="Open Level Editor" class="btn-game glass-panel hover:bg-indigo-500/25 hover:border-indigo-400/50 text-indigo-200 rounded-xl px-2.5 py-2 text-xs font-semibold flex items-center gap-1">
+            <span>✎</span><span class="hidden sm:inline">Editor</span>
+          </button>
+          <button id="btnHelp" title="How to Play" class="btn-game glass-panel hover:bg-cyan-500/25 hover:border-cyan-400/50 text-cyan-200 rounded-xl px-2.5 py-2 text-xs font-semibold flex items-center gap-1">
+            <span>?</span><span class="hidden md:inline">How to Play</span>
+          </button>
+          <button id="btnMute" title="Toggle Sound (M)" class="btn-game glass-panel hover:bg-slate-700/70 text-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold">🔊</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CANVAS AREA -->
+  <main class="relative flex-1 w-full min-h-0 overflow-hidden">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Optimal Hint Banner -->
+    <div id="hintBanner" class="hidden pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 text-xs font-bold px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 shadow-lg backdrop-blur-md animate-pop"></div>
+
+    <!-- Status Toast -->
+    <div id="statusToast" class="pointer-events-none absolute top-11 left-1/2 -translate-x-1/2 z-20 opacity-0 transition-opacity duration-200">
+      <div id="statusToastText" class="glass-panel px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold tracking-wide text-white border border-slate-500/40"></div>
+    </div>
+
+    <!-- LEVEL COMPLETE MODAL -->
+    <div id="winModal" class="hidden absolute inset-0 z-30 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="glass-panel animate-pop rounded-2xl p-6 max-w-sm w-full text-center border border-emerald-400/35 shadow-2xl">
+        <div id="winIcon" class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-emerald-500/20 border border-emerald-400/45 flex items-center justify-center text-2xl text-emerald-300">✦</div>
+        <h2 id="winTitle" class="text-xl font-extrabold text-white tracking-wide">LEVEL COMPLETE</h2>
+        <p id="winSub" class="text-xs text-slate-300 mt-1 mb-4">Clean balance and precision.</p>
+        <div class="grid grid-cols-2 gap-3 mb-5">
+          <div class="rounded-xl bg-slate-900/80 border border-slate-700/60 p-3">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Your Moves</div>
+            <div id="winMoves" class="font-mono-num text-xl font-bold text-white">0</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-700/60 p-3">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Optimal Par</div>
+            <div id="winPar" class="font-mono-num text-xl font-bold text-emerald-400">0</div>
+          </div>
+        </div>
+        <div class="flex gap-2 justify-center">
+          <button id="btnReplayWin" class="btn-game px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold border border-slate-600/50">Replay</button>
+          <button id="btnNextLevel" class="btn-game flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 text-sm font-extrabold shadow-lg shadow-emerald-500/25">Next Level →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- HOW TO PLAY MODAL -->
+    <div id="helpModal" class="hidden absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+      <div class="glass-panel animate-pop rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col border border-cyan-400/30 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-700/70 flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-extrabold text-white tracking-wide">HOW TO PLAY BALLAST</h2>
+            <p class="text-xs text-slate-400">Master your center of gravity to reach the Goal upright.</p>
+          </div>
+          <button id="btnCloseHelp" class="btn-game w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+        </div>
+        <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-200">
+          <!-- Core Mechanic -->
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div class="rounded-xl bg-amber-500/10 border border-amber-400/30 p-3.5">
+              <div class="font-bold text-amber-300 mb-1 flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span>
+                Heavy Half (Golden Steel Ball)
+              </div>
+              <p class="text-slate-300 text-xs leading-relaxed">
+                Marked with <strong class="text-amber-200">gold edges</strong> and a glowing floor ring. It <strong>must always rest on solid ground</strong>. It shatters Fragile Glass, slides on Ice, and activates Heavy Switches.
+              </p>
+            </div>
+            <div class="rounded-xl bg-cyan-500/10 border border-cyan-400/30 p-3.5">
+              <div class="font-bold text-cyan-300 mb-1 flex items-center gap-2">
+                <span class="w-3 h-3 rounded-sm border border-cyan-300 inline-block"></span>
+                Hollow Half (Empty Frame)
+              </div>
+              <p class="text-slate-300 text-xs leading-relaxed">
+                Marked with <strong class="text-cyan-200">cyan edges</strong> and a dashed ring. It can safely <strong>overhang empty void</strong> or rest on <strong>Fragile Glass</strong> without falling or breaking it!
+              </p>
+            </div>
+          </div>
+
+          <!-- Tile Guide -->
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Unique Tile Types</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div class="rounded-lg bg-slate-900/70 border border-slate-700/60 p-2.5 flex items-start gap-2.5">
+                <span class="w-4 h-4 mt-0.5 shrink-0 rounded bg-cyan-400/30 border border-cyan-300"></span>
+                <div><strong class="text-cyan-200">Fragile Glass (F):</strong> Shatters under the heavy ball, but safely supports the hollow half.</div>
+              </div>
+              <div class="rounded-lg bg-slate-900/70 border border-slate-700/60 p-2.5 flex items-start gap-2.5">
+                <span class="w-4 h-4 mt-0.5 shrink-0 rounded bg-amber-500/80 border border-amber-200"></span>
+                <div><strong class="text-amber-200">Switch A/B & Bridges:</strong> Only the heavy ball toggles Amber (A) or Coral (B) bridges.</div>
+              </div>
+              <div class="rounded-lg bg-slate-900/70 border border-slate-700/60 p-2.5 flex items-start gap-2.5">
+                <span class="w-4 h-4 mt-0.5 shrink-0 rounded bg-indigo-500/80 border border-indigo-200"></span>
+                <div><strong class="text-indigo-200">Magnet (M):</strong> Roll the hollow half onto a Magnet while lying flat to snap the steel ball into that half!</div>
+              </div>
+              <div class="rounded-lg bg-slate-900/70 border border-slate-700/60 p-2.5 flex items-start gap-2.5">
+                <span class="w-4 h-4 mt-0.5 shrink-0 rounded bg-sky-200/80 border border-white"></span>
+                <div><strong class="text-sky-200">Ice (I) & Bumper (#):</strong> Heavy ball slides on Ice until leaving Ice or hitting a solid Bumper wall.</div>
+              </div>
+              <div class="rounded-lg bg-slate-900/70 border border-slate-700/60 p-2.5 flex items-start gap-2.5">
+                <span class="w-4 h-4 mt-0.5 shrink-0 rounded bg-fuchsia-500/80 border border-fuchsia-200"></span>
+                <div><strong class="text-fuchsia-200">Portal (P):</strong> Stand <strong>upright</strong> on a Portal to warp to its twin. Lying flat does not warp.</div>
+              </div>
+              <div class="rounded-lg bg-slate-900/70 border border-slate-700/60 p-2.5 flex items-start gap-2.5">
+                <span class="w-4 h-4 mt-0.5 shrink-0 rounded bg-emerald-500 border border-emerald-200"></span>
+                <div><strong class="text-emerald-300">Goal (G):</strong> Land <strong>upright</strong> on the emerald Goal tile to complete the level.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Controls -->
+          <div class="rounded-xl bg-slate-900/70 border border-slate-700/60 p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+            <span><strong>Move:</strong> WASD / Arrow Keys / Swipe / D-Pad</span>
+            <span><strong>Z:</strong> Undo • <strong>R:</strong> Reset • <strong>H:</strong> Optimal Hint • <strong>M:</strong> Mute</span>
+          </div>
+        </div>
+        <div class="px-5 py-3 border-t border-slate-700/70 flex justify-end">
+          <button id="btnGotIt" class="btn-game px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 text-slate-950 font-extrabold text-xs sm:text-sm">Let's Play</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEVEL EDITOR MODAL -->
+    <div id="editorModal" class="hidden absolute inset-0 z-40 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-5">
+      <div class="glass-panel animate-pop rounded-2xl max-w-4xl w-full max-h-[94vh] flex flex-col border border-indigo-400/35 overflow-hidden">
+        <!-- Editor Header -->
+        <div class="px-4 sm:px-5 py-3 border-b border-slate-700/70 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-3">
+            <h2 class="text-base sm:text-lg font-extrabold text-white tracking-wide">LEVEL EDITOR</h2>
+            <span id="editorSolveBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-600">Checking...</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnEditorTest" class="btn-game px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">▶ Test Play</button>
+            <button id="btnEditorSave" class="btn-game px-3 py-1.5 rounded-xl bg-indigo-500/30 hover:bg-indigo-500/45 text-indigo-100 border border-indigo-400/50 font-bold text-xs">Save Local</button>
+            <button id="btnCloseEditor" class="btn-game w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+          </div>
+        </div>
+
+        <!-- Editor Body -->
+        <div class="p-4 overflow-y-auto flex-1 flex flex-col lg:flex-row gap-4">
+          <!-- Left: Palette & Settings -->
+          <div class="w-full lg:w-64 shrink-0 space-y-3">
+            <div>
+              <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Level Name</label>
+              <input id="editorName" type="text" value="My Custom Puzzle" maxlength="28" class="w-full px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-400" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Width (Cols)</label>
+                <div class="flex items-center gap-1">
+                  <button id="btnColMinus" class="btn-game w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs">-</button>
+                  <span id="editorColsVal" class="flex-1 text-center font-mono-num text-xs font-bold">7</span>
+                  <button id="btnColPlus" class="btn-game w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs">+</button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Height (Rows)</label>
+                <div class="flex items-center gap-1">
+                  <button id="btnRowMinus" class="btn-game w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs">-</button>
+                  <span id="editorRowsVal" class="flex-1 text-center font-mono-num text-xs font-bold">5</span>
+                  <button id="btnRowPlus" class="btn-game w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs">+</button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tile Brush (Click / Drag)</label>
+              <div id="editorPalette" class="grid grid-cols-2 gap-1.5"></div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-700/70 space-y-1.5">
+              <div class="flex gap-1.5">
+                <button id="btnEditorCopy" class="btn-game flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/60 text-xs font-semibold">Copy Code</button>
+                <button id="btnEditorImportToggle" class="btn-game flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/60 text-xs font-semibold">Import</button>
+              </div>
+              <div id="editorImportBox" class="hidden space-y-1.5">
+                <input id="editorImportInput" type="text" placeholder="Paste Base64 level code..." class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-400" />
+                <button id="btnEditorImportApply" class="btn-game w-full py-1.5 rounded-lg bg-cyan-500/25 hover:bg-cyan-500/40 text-cyan-200 border border-cyan-400/40 text-xs font-bold">Load Code</button>
+              </div>
+              <button id="btnEditorClear" class="btn-game w-full py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-200 border border-rose-400/30 text-xs font-semibold">Clear Grid</button>
+            </div>
+          </div>
+
+          <!-- Right: Interactive Grid -->
+          <div class="flex-1 flex flex-col items-center justify-center bg-slate-950/60 rounded-xl border border-slate-800 p-3 min-h-[260px] overflow-auto">
+            <div id="editorGrid" class="grid gap-1"></div>
+            <p class="text-[11px] text-slate-400 mt-3 text-center">
+              Must include exactly 1 Start (S) and 1 Goal (G). Portals (P) work in pairs (2 tiles).
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- BOTTOM LEGEND & MOBILE D-PAD -->
+  <footer class="w-full px-3 sm:px-5 pb-2.5 pt-1 z-20 shrink-0">
+    <div class="max-w-7xl w-full mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+      <!-- Tile Legend -->
+      <div class="glass-panel rounded-xl px-3 py-1.5 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 text-[11px] text-slate-300">
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-cyan-400/35 border border-cyan-300"></span><span>Glass</span></div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500 border border-amber-200"></span><span>Switch/Bridge A</span></div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500 border border-rose-200"></span><span>Switch/Bridge B</span></div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-500 border border-indigo-200"></span><span>Magnet</span></div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-sky-200 border border-white"></span><span>Ice</span></div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-fuchsia-500 border border-fuchsia-200"></span><span>Portal</span></div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-slate-300 border border-slate-500"></span><span>Bumper</span></div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-400 border border-emerald-200"></span><span>Goal</span></div>
+      </div>
+
+      <!-- D-Pad -->
+      <div class="flex items-center gap-3">
+        <span class="hidden xl:inline text-[11px] text-slate-400">WASD / Arrows • Z Undo • R Reset • H Hint</span>
+        <div class="glass-panel rounded-xl p-1 flex items-center gap-1">
+          <button data-dir="up" class="dpad-btn btn-game w-9 h-8 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/50 text-slate-100 font-bold text-sm flex items-center justify-center" title="Up (W / ↑)">↑</button>
+          <button data-dir="left" class="dpad-btn btn-game w-9 h-8 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/50 text-slate-100 font-bold text-sm flex items-center justify-center" title="Left (A / ←)">←</button>
+          <button data-dir="down" class="dpad-btn btn-game w-9 h-8 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/50 text-slate-100 font-bold text-sm flex items-center justify-center" title="Down (S / ↓)">↓</button>
+          <button data-dir="right" class="dpad-btn btn-game w-9 h-8 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600/50 text-slate-100 font-bold text-sm flex items-center justify-center" title="Right (D / →)">→</button>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * =========================================================================
+     * BALLAST — Isometric 3D Shifting-Weight Puzzle
+     * Single-file production build for GitHub & Cloudflare Pages.
+     * Unified simulateMove() powers BOTH live gameplay and the BFS Solver.
+     * =========================================================================
+     */
+
+    // -------------------------------------------------------------------------
+    // 1. EXACT 14 HAND-VERIFIED SOLVABLE LEVELS
+    // -------------------------------------------------------------------------
+    const CAMPAIGN_LEVELS = [
+      {
+        name: "First Overhang",
+        hint: "Tip flat to let the hollow half overhang empty space, then stand up across the gap.",
+        rows: [
+          "S.. G",
+          "...  ",
+          "...  "
+        ]
+      },
+      {
+        name: "Glass Walk",
+        hint: "Fragile cyan glass shatters under the heavy steel ball, but safely holds the hollow half.",
+        rows: [
+          "S..F.",
+          "...F.",
+          "...FG"
+        ]
+      },
+      {
+        name: "Heavy Switch",
+        hint: "Only the heavy steel ball can press the amber Switch (A) to activate the Bridge.",
+        rows: [
+          "S...  ",
+          "...a G",
+          "A...  "
+        ]
+      },
+      {
+        name: "Magnetic Pull",
+        hint: "Roll the hollow half onto a Magnet (M) to snap the steel ball across and hug the cliff.",
+        rows: [
+          "S..M ",
+          ".. . ",
+          ".. .G"
+        ]
+      },
+      {
+        name: "Black Ice",
+        hint: "Heavy ball on Ice slides until it leaves the ice or hits a Bumper wall.",
+        rows: [
+          "S.III#",
+          "    . ",
+          "    . ",
+          "G..I. ",
+          "    # "
+        ]
+      },
+      {
+        name: "Twin Portals",
+        hint: "Stand upright on a Portal to warp. Lying flat across it won't trigger the warp.",
+        rows: [
+          "S.P   ",
+          "...   ",
+          "...   ",
+          "      ",
+          "  P.FG",
+          "  ... "
+        ]
+      },
+      {
+        name: "Counterweight",
+        hint: "Cross the fragile glass, then roll sideways into an overhang to vault onto the goal.",
+        rows: [
+          "S..F... ",
+          "...F... ",
+          "...F.. G"
+        ]
+      },
+      {
+        name: "Dual Circuits",
+        hint: "Activate Bridge A first to reach Switch B, then cross Bridge B to the goal.",
+        rows: [
+          "S..A   ",
+          "...a..B",
+          "... .b.",
+          "    ..G"
+        ]
+      },
+      {
+        name: "Polarity Shift",
+        hint: "Bounce the steel ball back and forth between two Magnets to descend alternating cliffs.",
+        rows: [
+          " S.M ",
+          "   . ",
+          "  M. ",
+          " G.  "
+        ]
+      },
+      {
+        name: "Glacial Vault",
+        hint: "Use the ice slide to stop with your hollow half resting safely on fragile glass.",
+        rows: [
+          "S.III#",
+          "    . ",
+          "    I ",
+          "GF.I. ",
+          "    # "
+        ]
+      },
+      {
+        name: "Warp Circuit",
+        hint: "Roll flat over the Portal to hit Switch A first, then return upright to warp across.",
+        rows: [
+          "S.PA  ",
+          "....  ",
+          "....  ",
+          "      ",
+          "  Pa G",
+          "  ... "
+        ]
+      },
+      {
+        name: "Magnetic Ice",
+        hint: "Snap the ball into the magnet, then ride the ice slide straight into a second magnet.",
+        rows: [
+          "S..M ",
+          ".. I ",
+          ".. I ",
+          "  M. ",
+          " G.  "
+        ]
+      },
+      {
+        name: "The Airlock",
+        hint: "Unlock Bridge A, warp through the portal, stop against the bumper, and vault the glass.",
+        rows: [
+          "S..A  ",
+          "...P  ",
+          "...   ",
+          "      ",
+          " PaII#",
+          "    . ",
+          "    F ",
+          "    G "
+        ]
+      },
+      {
+        name: "The Citadel",
+        hint: "Every mechanic combined: Switch A, Portal, Dual Magnets, Ice, Switch B, and Glass.",
+        rows: [
+          "S..A ",
+          "...P ",
+          "...  ",
+          "     ",
+          " PaM ",
+          "   I ",
+          "   I ",
+          " BM. ",
+          " GbF "
+        ]
+      }
+    ];
+
+    const DIR_MAP = {
+      up:    { dx:  0, dy: -1, label: "UP (↑)" },
+      down:  { dx:  0, dy:  1, label: "DOWN (↓)" },
+      left:  { dx: -1, dy:  0, label: "LEFT (←)" },
+      right: { dx:  1, dy:  0, label: "RIGHT (→)" }
+    };
+
+    // -------------------------------------------------------------------------
+    // 2. SHARED PURE PHYSICS ENGINE & BFS SOLVER (100% PARITY)
+    // -------------------------------------------------------------------------
+    function parseLevel(raw) {
+      const grid = raw.rows.map(r => r.split(""));
+      const height = grid.length;
+      const width = Math.max(...grid.map(r => r.length));
+      for (let y = 0; y < height; y++) {
+        while (grid[y].length < width) grid[y].push(" ");
+      }
+      let start = null;
+      let goals = 0;
+      const portals = [];
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const ch = grid[y][x];
+          if (ch === "S") start = { x, y };
+          if (ch === "G") goals++;
+          if (ch === "P") portals.push({ x, y });
+        }
+      }
+      return {
+        name: raw.name || "Untitled",
+        hint: raw.hint || "Reach the emerald Goal upright.",
+        rows: raw.rows,
+        grid,
+        width,
+        height,
+        start,
+        goals,
+        portals
+      };
+    }
+
+    function getTile(level, x, y) {
+      if (y < 0 || y >= level.height || x < 0 || x >= level.width) return " ";
+      return level.grid[y][x];
+    }
+
+    function getOccupiedCells(s) {
+      if (s.o === "U") return [{ x: s.x, y: s.y }];
+      if (s.o === "H") return [{ x: s.x, y: s.y }, { x: s.x + 1, y: s.y }];
+      return [{ x: s.x, y: s.y }, { x: s.x, y: s.y + 1 }];
+    }
+
+    function getHeavyCell(s) {
+      const cells = getOccupiedCells(s);
+      return s.o === "U" ? cells[0] : cells[s.b];
+    }
+
+    function getHollowCell(s) {
+      if (s.o === "U") return null;
+      const cells = getOccupiedCells(s);
+      return cells[1 - s.b];
+    }
+
+    function isWalkableForHeavy(tile, ba, bb) {
+      if (tile === "." || tile === "S" || tile === "G" || tile === "A" || tile === "B" || tile === "M" || tile === "I" || tile === "P") {
+        return true;
+      }
+      if (tile === "a" && ba) return true;
+      if (tile === "b" && bb) return true;
+      return false;
+    }
+
+    /**
+     * THE SINGLE SOURCE OF TRUTH: simulateMove(level, state, dx, dy)
+     * Used identically by both live gameplay and the BFS solver.
+     */
+    function simulateMove(level, state, dx, dy) {
+      let nx = state.x;
+      let ny = state.y;
+      let no = state.o;
+      let nb = state.b;
+
+      // 1. Base roll transition
+      if (state.o === "U") {
+        if (dx === 1)       { no = "H"; nx = state.x + 1; ny = state.y;     nb = 0; }
+        else if (dx === -1) { no = "H"; nx = state.x - 2; ny = state.y;     nb = 1; }
+        else if (dy === 1)  { no = "V"; nx = state.x;     ny = state.y + 1; nb = 0; }
+        else if (dy === -1) { no = "V"; nx = state.x;     ny = state.y - 2; nb = 1; }
+      } else if (state.o === "H") {
+        if (dx === 1)       { no = "U"; nx = state.x + 2; ny = state.y;     nb = 0; }
+        else if (dx === -1) { no = "U"; nx = state.x - 1; ny = state.y;     nb = 0; }
+        else if (dy === 1)  { no = "H"; nx = state.x;     ny = state.y + 1; nb = state.b; }
+        else if (dy === -1) { no = "H"; nx = state.x;     ny = state.y - 1; nb = state.b; }
+      } else if (state.o === "V") {
+        if (dy === 1)       { no = "U"; nx = state.x;     ny = state.y + 2; nb = 0; }
+        else if (dy === -1) { no = "U"; nx = state.x;     ny = state.y - 1; nb = 0; }
+        else if (dx === 1)  { no = "V"; nx = state.x + 1; ny = state.y;     nb = state.b; }
+        else if (dx === -1) { no = "V"; nx = state.x - 1; ny = state.y;     nb = state.b; }
+      }
+
+      let cur = { x: nx, y: ny, o: no, b: nb, ba: state.ba, bb: state.bb };
+
+      // 2. Bumper (#) check on initial landing
+      const initialCells = getOccupiedCells(cur);
+      if (initialCells.some(c => getTile(level, c.x, c.y) === "#")) {
+        return { blocked: true, ok: true, state: { ...state } };
+      }
+
+      // 3. Ice (I) sliding loop (safety cap 20 steps)
+      let slid = false;
+      let steps = 0;
+      while (steps < 20) {
+        const heavy = getHeavyCell(cur);
+        if (getTile(level, heavy.x, heavy.y) !== "I") break;
+        const shifted = { ...cur, x: cur.x + dx, y: cur.y + dy };
+        const shiftedCells = getOccupiedCells(shifted);
+        if (shiftedCells.some(c => getTile(level, c.x, c.y) === "#")) {
+          break;
+        }
+        cur = shifted;
+        slid = true;
+        steps++;
+      }
+
+      // 4. Survival check on resting position
+      const heavyCell = getHeavyCell(cur);
+      const heavyTile = getTile(level, heavyCell.x, heavyCell.y);
+      if (heavyTile === "F") {
+        return { blocked: false, ok: false, reason: "glass", failPos: heavyCell, state: cur, slid };
+      }
+      if (!isWalkableForHeavy(heavyTile, cur.ba, cur.bb)) {
+        return { blocked: false, ok: false, reason: "void", failPos: heavyCell, state: cur, slid };
+      }
+
+      // 5. Triggers (Magnet -> Switches -> Portal)
+      let magnetTriggered = false;
+      let switchTriggered = null;
+      let warped = false;
+
+      if (cur.o !== "U") {
+        const hollowCell = getHollowCell(cur);
+        const hollowTile = getTile(level, hollowCell.x, hollowCell.y);
+        if (hollowTile === "M" && heavyTile !== "M") {
+          cur.b = 1 - cur.b;
+          magnetTriggered = true;
+        }
+      }
+
+      const postHeavyCell = getHeavyCell(cur);
+      const postHeavyTile = getTile(level, postHeavyCell.x, postHeavyCell.y);
+
+      if (postHeavyTile === "A") {
+        cur.ba = !cur.ba;
+        switchTriggered = "A";
+      } else if (postHeavyTile === "B") {
+        cur.bb = !cur.bb;
+        switchTriggered = "B";
+      }
+
+      if (cur.o === "U" && postHeavyTile === "P" && level.portals.length >= 2) {
+        const other = level.portals.find(p => p.x !== cur.x || p.y !== cur.y);
+        if (other) {
+          cur.x = other.x;
+          cur.y = other.y;
+          warped = true;
+        }
+      }
+
+      // 6. Win condition: Upright on Goal
+      const win = cur.o === "U" && getTile(level, cur.x, cur.y) === "G";
+
+      return {
+        blocked: false,
+        ok: true,
+        state: cur,
+        slid,
+        magnetTriggered,
+        switchTriggered,
+        warped,
+        win
+      };
+    }
+
+    function stateKey(s) {
+      return `${s.x},${s.y},${s.o},${s.b},${s.ba ? 1 : 0},${s.bb ? 1 : 0}`;
+    }
+
+    function solveBFS(level, startState) {
+      if (!level.start || level.goals !== 1) return null;
+      const s0 = startState || { x: level.start.x, y: level.start.y, o: "U", b: 0, ba: false, bb: false };
+      if (s0.o === "U" && getTile(level, s0.x, s0.y) === "G") return { par: 0, path: [] };
+
+      const queue = [{ state: s0, path: [] }];
+      const visited = new Set([stateKey(s0)]);
+      const dirs = ["up", "down", "left", "right"];
+      let head = 0;
+
+      while (head < queue.length && visited.size < 40000) {
+        const { state, path } = queue[head++];
+        for (const d of dirs) {
+          const { dx, dy } = DIR_MAP[d];
+          const res = simulateMove(level, state, dx, dy);
+          if (res.blocked || !res.ok) continue;
+          if (res.win) {
+            return { par: path.length + 1, path: [...path, d] };
+          }
+          const k = stateKey(res.state);
+          if (!visited.has(k)) {
+            visited.add(k);
+            queue.push({ state: res.state, path: [...path, d] });
+          }
+        }
+      }
+      return null;
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. WEB AUDIO API SYNTHESIZER
+    // -------------------------------------------------------------------------
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+      }
+      playRoll(isUpright) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(isUpright ? 195 : 140, now);
+        osc.frequency.exponentialRampToValueAtTime(52, now + 0.085);
+        g.gain.setValueAtTime(0.22, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.095);
+
+        if (isUpright) {
+          const clink = this.ctx.createOscillator();
+          const cg = this.ctx.createGain();
+          clink.type = "sine";
+          clink.frequency.setValueAtTime(1520, now + 0.015);
+          clink.frequency.exponentialRampToValueAtTime(980, now + 0.11);
+          cg.gain.setValueAtTime(0.075, now + 0.015);
+          cg.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          clink.connect(cg); cg.connect(this.ctx.destination);
+          clink.start(now + 0.015); clink.stop(now + 0.125);
+        }
+      }
+      playBump() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(95, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.07);
+        g.gain.setValueAtTime(0.12, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.08);
+      }
+      playIce() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufSize = Math.floor(this.ctx.sampleRate * 0.16);
+        const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(2400, now);
+        filter.frequency.exponentialRampToValueAtTime(900, now + 0.16);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.14, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        src.connect(filter); filter.connect(g); g.connect(this.ctx.destination);
+        src.start(now);
+      }
+      playMagnet() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(440, now + 0.14);
+        g.gain.setValueAtTime(0.08, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.17);
+      }
+      playSwitch() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(f, now + i * 0.045);
+          g.gain.setValueAtTime(0.1, now + i * 0.045);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.22);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(now + i * 0.045); osc.stop(now + i * 0.045 + 0.23);
+        });
+      }
+      playPortal() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [660, 880, 1320].forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(f, now + i * 0.04);
+          osc.frequency.exponentialRampToValueAtTime(f * 1.25, now + i * 0.04 + 0.18);
+          g.gain.setValueAtTime(0.09, now + i * 0.04);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.04 + 0.2);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(now + i * 0.04); osc.stop(now + i * 0.04 + 0.21);
+        });
+      }
+      playShatter() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufSize = Math.floor(this.ctx.sampleRate * 0.22);
+        const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.22));
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.value = 1800;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.24, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        src.connect(hp); hp.connect(g); g.connect(this.ctx.destination);
+        src.start(now);
+      }
+      playFall() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(260, now);
+        osc.frequency.exponentialRampToValueAtTime(60, now + 0.34);
+        g.gain.setValueAtTime(0.16, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.36);
+      }
+      playWin() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [392.0, 493.88, 587.33, 739.99, 783.99].forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(f, now + i * 0.065);
+          g.gain.setValueAtTime(0.12, now + i * 0.065);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.065 + 0.42);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(now + i * 0.065); osc.stop(now + i * 0.065 + 0.44);
+        });
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // -------------------------------------------------------------------------
+    // 4. GAME STATE, STORAGE & CONTROLLER
+    // -------------------------------------------------------------------------
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const parsedCampaign = CAMPAIGN_LEVELS.map(raw => {
+      const lvl = parseLevel(raw);
+      const sol = solveBFS(lvl);
+      lvl.par = sol ? sol.par : null;
+      return lvl;
+    });
+
+    let completedMap = {}; // { idx: bestMoves }
+    let customLevels = []; // [{ name, rows }]
+    try {
+      const savedComp = localStorage.getItem("ballast_completed_v2");
+      if (savedComp) completedMap = JSON.parse(savedComp);
+      const savedCust = localStorage.getItem("ballast_custom_v2");
+      if (savedCust) customLevels = JSON.parse(savedCust);
+    } catch (e) {}
+
+    let currentLevel = null;
+    let currentCampaignIdx = 0;
+    let isTestingEditor = false;
+    let state = null;
+    let history = [];
+    let moves = 0;
+    let levelPar = 0;
+    let activeHintDir = null;
+    let anim = null;
+    let particles = [];
+    let shatteredTiles = new Set();
+    let toastTimer = null;
+    let iso = { tileW: 64, tileH: 32, originX: 0, originY: 0, blockH: 42 };
+
+    function saveProgress() {
+      try {
+        localStorage.setItem("ballast_completed_v2", JSON.stringify(completedMap));
+        localStorage.setItem("ballast_custom_v2", JSON.stringify(customLevels));
+      } catch (e) {}
+    }
+
+    function loadLevelObject(lvl, campaignIdx = null, fromEditor = false) {
+      currentLevel = lvl;
+      currentCampaignIdx = campaignIdx;
+      isTestingEditor = fromEditor;
+
+      state = { x: lvl.start.x, y: lvl.start.y, o: "U", b: 0, ba: false, bb: false };
+      history = [];
+      moves = 0;
+      anim = null;
+      particles = [];
+      shatteredTiles.clear();
+      activeHintDir = null;
+
+      const sol = solveBFS(lvl, state);
+      levelPar = sol ? sol.par : 0;
+
+      document.getElementById("levelBadge").textContent =
+        campaignIdx !== null ? `LVL ${campaignIdx + 1} • ${lvl.name}` : `CUSTOM • ${lvl.name}`;
+      document.getElementById("levelTip").textContent = lvl.hint;
+      document.getElementById("movesVal").textContent = "0";
+      document.getElementById("parVal").textContent = levelPar || "-";
+      document.getElementById("winModal").classList.add("hidden");
+      document.getElementById("btnExitTest").classList.toggle("hidden", !fromEditor);
+
+      hideHintBanner();
+      updateStatusPill();
+      renderLevelDropdown();
+      updateIsoMetrics();
+    }
+
+    function loadCampaignLevel(idx) {
+      loadLevelObject(parsedCampaign[idx], idx, false);
+    }
+
+    function updateStatusPill() {
+      const el = document.getElementById("blockStatusText");
+      if (state.o === "U") {
+        el.textContent = "UPRIGHT • Ball at Base";
+      } else if (state.o === "H") {
+        el.textContent = state.b === 0 ? "FLAT • Heavy Left" : "FLAT • Heavy Right";
+      } else {
+        el.textContent = state.b === 0 ? "FLAT • Heavy Back" : "FLAT • Heavy Front";
+      }
+    }
+
+    function renderLevelDropdown() {
+      const list = document.getElementById("levelDropdownList");
+      list.innerHTML = "";
+      let solvedCount = 0;
+      parsedCampaign.forEach((lvl, i) => {
+        const best = completedMap[i];
+        const isDone = best !== undefined;
+        if (isDone) solvedCount++;
+        const isStar = isDone && lvl.par && best <= lvl.par;
+        const isCurrent = currentCampaignIdx === i && !isTestingEditor;
+
+        const btn = document.createElement("button");
+        btn.className = `w-full text-left px-2.5 py-2 rounded-xl text-xs flex items-center justify-between gap-2 transition ${
+          isCurrent
+            ? "bg-cyan-500/20 border border-cyan-400/50 text-white"
+            : "hover:bg-slate-800/80 border border-transparent text-slate-300"
+        }`;
+        btn.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-mono-num text-[11px] w-5 text-slate-400">${String(i + 1).padStart(2, "0")}</span>
+            <span class="font-semibold truncate">${lvl.name}</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="font-mono-num text-[10px] px-1.5 py-0.5 rounded bg-slate-900/80 text-emerald-400">PAR ${lvl.par ?? "-"}</span>
+            <span class="w-4 text-center ${isStar ? "text-amber-400" : isDone ? "text-emerald-400" : "text-slate-600"}">${isStar ? "★" : isDone ? "✓" : "·"}</span>
+          </div>
+        `;
+        btn.onclick = () => {
+          document.getElementById("levelDropdown").classList.add("hidden");
+          loadCampaignLevel(i);
+        };
+        list.appendChild(btn);
+      });
+      document.getElementById("progressSummary").textContent = `${solvedCount}/${parsedCampaign.length}`;
+
+      // Custom levels
+      const custSec = document.getElementById("customLevelsSection");
+      const custList = document.getElementById("customLevelsList");
+      custList.innerHTML = "";
+      if (customLevels.length > 0) {
+        custSec.classList.remove("hidden");
+        customLevels.forEach((raw, idx) => {
+          const parsed = parseLevel(raw);
+          const sol = solveBFS(parsed);
+          const row = document.createElement("div");
+          row.className = "flex items-center gap-1";
+          const btn = document.createElement("button");
+          btn.className = "flex-1 text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-800/80 text-xs text-cyan-200 flex items-center justify-between";
+          btn.innerHTML = `<span class="truncate font-semibold">${parsed.name}</span><span class="font-mono-num text-[10px] text-emerald-400">${sol ? "PAR " + sol.par : "—"}</span>`;
+          btn.onclick = () => {
+            document.getElementById("levelDropdown").classList.add("hidden");
+            loadLevelObject(parsed, null, false);
+          };
+          const del = document.createElement("button");
+          del.className = "px-2 py-1.5 rounded-lg hover:bg-rose-500/20 text-rose-300 text-xs";
+          del.textContent = "✕";
+          del.title = "Delete Custom Level";
+          del.onclick = (e) => {
+            e.stopPropagation();
+            customLevels.splice(idx, 1);
+            saveProgress();
+            renderLevelDropdown();
+          };
+          row.appendChild(btn);
+          row.appendChild(del);
+          custList.appendChild(row);
+        });
+      } else {
+        custSec.classList.add("hidden");
+      }
+    }
+
+    function showToast(msg, colorClass = "text-white") {
+      const toast = document.getElementById("statusToast");
+      const text = document.getElementById("statusToastText");
+      text.textContent = msg;
+      text.className = `glass-panel px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold tracking-wide border border-slate-500/40 ${colorClass}`;
+      toast.style.opacity = "1";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.style.opacity = "0"; }, 1700);
+    }
+
+    function hideHintBanner() {
+      document.getElementById("hintBanner").classList.add("hidden");
+      activeHintDir = null;
+    }
+
+    function triggerHint() {
+      if (anim) return;
+      const sol = solveBFS(currentLevel, state);
+      const banner = document.getElementById("hintBanner");
+      if (sol && sol.path.length > 0) {
+        activeHintDir = sol.path[0];
+        banner.textContent = `Optimal Move: ${DIR_MAP[activeHintDir].label} • ${sol.par} move${sol.par === 1 ? "" : "s"} to Goal`;
+        banner.classList.remove("hidden");
+      } else {
+        banner.textContent = "No solution from here — press Undo (Z) or Reset (R)";
+        banner.classList.remove("hidden");
+      }
+    }
+
+    function undoMove() {
+      if (anim && anim.type === "win") return;
+      if (history.length === 0) return;
+      anim = null;
+      shatteredTiles.clear();
+      state = history.pop();
+      moves = Math.max(0, moves - 1);
+      document.getElementById("movesVal").textContent = moves;
+      updateStatusPill();
+      hideHintBanner();
+      sound.playRoll(state.o === "U");
+    }
+
+    function attemptMove(dirKey) {
+      if (anim) return;
+      if (!document.getElementById("winModal").classList.contains("hidden")) return;
+      if (!document.getElementById("helpModal").classList.contains("hidden")) return;
+      if (!document.getElementById("editorModal").classList.contains("hidden")) return;
+
+      hideHintBanner();
+      const { dx, dy } = DIR_MAP[dirKey];
+      const prevState = { ...state };
+      const res = simulateMove(currentLevel, prevState, dx, dy);
+
+      if (res.blocked) {
+        sound.playBump();
+        showToast("Blocked by Bumper Wall!", "text-slate-200");
+        return;
+      }
+
+      history.push(prevState);
+      moves++;
+      document.getElementById("movesVal").textContent = moves;
+
+      if (res.ok) {
+        sound.playRoll(res.state.o === "U");
+        if (res.slid) setTimeout(() => sound.playIce(), 40);
+        if (res.magnetTriggered) {
+          setTimeout(() => sound.playMagnet(), 70);
+          showToast("Magnet Pull — Ball Shifted!", "text-indigo-300");
+        }
+        if (res.switchTriggered) {
+          setTimeout(() => sound.playSwitch(), 80);
+          showToast(
+            res.switchTriggered === "A" ? "Switch A Toggled — Amber Bridge!" : "Switch B Toggled — Coral Bridge!",
+            res.switchTriggered === "A" ? "text-amber-300" : "text-rose-300"
+          );
+        }
+        if (res.warped) {
+          setTimeout(() => sound.playPortal(), 90);
+          spawnParticles(res.state.x, res.state.y, "#e879f9", 22);
+          showToast("Portal Warp!", "text-fuchsia-300");
+        }
+
+        anim = {
+          type: "move",
+          startTime: performance.now(),
+          duration: res.slid ? 190 : 135,
+          from: prevState,
+          to: res.state,
+          winAfter: res.win
+        };
+      } else {
+        sound.playRoll(false);
+        if (res.slid) setTimeout(() => sound.playIce(), 40);
+        anim = {
+          type: "move-then-fall",
+          startTime: performance.now(),
+          duration: res.slid ? 170 : 115,
+          from: prevState,
+          to: res.state,
+          reason: res.reason,
+          failPos: res.failPos
+        };
+      }
+    }
+
+    function spawnParticles(gx, gy, color, count = 18) {
+      const p = gridToIso(gx, gy, 0);
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 1.2 + Math.random() * 3.8;
+        particles.push({
+          x: p.x + (Math.random() - 0.5) * 18,
+          y: p.y + (Math.random() - 0.5) * 10,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd - 2.2,
+          size: 2.5 + Math.random() * 3.8,
+          color,
+          life: 1,
+          decay: 0.022 + Math.random() * 0.024
+        });
+      }
+    }
+
+    function showWinModal() {
+      if (currentCampaignIdx !== null && !isTestingEditor) {
+        const prevBest = completedMap[currentCampaignIdx];
+        if (prevBest === undefined || moves < prevBest) {
+          completedMap[currentCampaignIdx] = moves;
+          saveProgress();
+        }
+        renderLevelDropdown();
+      }
+
+      document.getElementById("winMoves").textContent = moves;
+      document.getElementById("winPar").textContent = levelPar || "-";
+      const isPar = levelPar && moves <= levelPar;
+      document.getElementById("winIcon").textContent = isPar ? "★" : "✦";
+      document.getElementById("winTitle").textContent = isPar ? "OPTIMAL PAR!" : "LEVEL COMPLETE";
+      document.getElementById("winSub").textContent = isPar
+        ? "Flawless center-of-gravity mastery."
+        : `Solved! Can you match the Par of ${levelPar} moves?`;
+
+      const nextBtn = document.getElementById("btnNextLevel");
+      if (isTestingEditor) {
+        nextBtn.textContent = "← Return to Editor";
+      } else if (currentCampaignIdx !== null && currentCampaignIdx < parsedCampaign.length - 1) {
+        nextBtn.textContent = "Next Level →";
+      } else {
+        nextBtn.textContent = "Play Again from Lvl 1 ↺";
+      }
+      document.getElementById("winModal").classList.remove("hidden");
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. ISOMETRIC PROJECTION & HIGH-CONTRAST 3D RENDERING
+    // -------------------------------------------------------------------------
+    function updateIsoMetrics() {
+      if (!currentLevel) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const w = rect.width;
+      const h = rect.height;
+      const cols = currentLevel.width;
+      const rows = currentLevel.height;
+
+      const spanX = (rows + cols) * 0.5 + 1.5;
+      const spanY = (rows + cols) * 0.25 + 2.4;
+      const tileW = Math.max(34, Math.min(84, (w * 0.84) / spanX, (h * 0.78) / spanY));
+      iso.tileW = tileW;
+      iso.tileH = tileW * 0.5;
+      iso.blockH = tileW * 0.64;
+
+      const centerX = (cols - 1) / 2;
+      const centerY = (rows - 1) / 2;
+      const rawCX = (centerX - centerY) * (iso.tileW / 2);
+      const rawCY = (centerX + centerY) * (iso.tileH / 2);
+
+      iso.originX = w / 2 - rawCX;
+      iso.originY = h / 2 - rawCY + iso.tileH * 0.35;
+    }
+
+    function gridToIso(gx, gy, z = 0) {
+      return {
+        x: iso.originX + (gx - gy) * (iso.tileW / 2),
+        y: iso.originY + (gx + gy) * (iso.tileH / 2) - z
+      };
+    }
+
+    function drawDiamond(cx, cy, w, h, fill, stroke, lineWidth = 1) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - h / 2);
+      ctx.lineTo(cx + w / 2, cy);
+      ctx.lineTo(cx, cy + h / 2);
+      ctx.lineTo(cx - w / 2, cy);
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth; ctx.stroke(); }
+    }
+
+    function drawTile(gx, gy, tile, time, ba, bb) {
+      if (tile === " " || shatteredTiles.has(`${gx},${gy}`)) return;
+
+      const p = gridToIso(gx, gy, 0);
+      const w = iso.tileW * 0.96;
+      const h = iso.tileH * 0.96;
+      const depth = iso.tileH * 0.42;
+
+      // Inactive Bridges: dashed holographic outline
+      if (tile === "a" && !ba) {
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        drawDiamond(p.x, p.y, w * 0.88, h * 0.88, "rgba(245, 158, 11, 0.05)", "rgba(251, 191, 36, 0.45)", 1.5);
+        ctx.restore();
+        return;
+      }
+      if (tile === "b" && !bb) {
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        drawDiamond(p.x, p.y, w * 0.88, h * 0.88, "rgba(244, 63, 94, 0.05)", "rgba(251, 113, 133, 0.45)", 1.5);
+        ctx.restore();
+        return;
+      }
+
+      // Bumper (#): tall metallic wall block
+      if (tile === "#") {
+        const bh = iso.blockH * 0.72;
+        // Left face
+        ctx.beginPath();
+        ctx.moveTo(p.x - w / 2, p.y);
+        ctx.lineTo(p.x, p.y + h / 2);
+        ctx.lineTo(p.x, p.y + h / 2 - bh);
+        ctx.lineTo(p.x - w / 2, p.y - bh);
+        ctx.closePath();
+        ctx.fillStyle = "#475569";
+        ctx.fill();
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Right face
+        ctx.beginPath();
+        ctx.moveTo(p.x + w / 2, p.y);
+        ctx.lineTo(p.x, p.y + h / 2);
+        ctx.lineTo(p.x, p.y + h / 2 - bh);
+        ctx.lineTo(p.x + w / 2, p.y - bh);
+        ctx.closePath();
+        ctx.fillStyle = "#334155";
+        ctx.fill();
+        ctx.strokeStyle = "#94a3b8";
+        ctx.stroke();
+
+        // Top face
+        drawDiamond(p.x, p.y - bh, w, h, "#94a3b8", "#e2e8f0", 1.2);
+        drawDiamond(p.x, p.y - bh, w * 0.55, h * 0.55, "#64748b", "#cbd5e1", 1);
+        return;
+      }
+
+      let topColor = "#24304c";
+      let leftColor = "#161e33";
+      let rightColor = "#0f1526";
+      let strokeColor = "rgba(148, 163, 184, 0.24)";
+
+      if (tile === "S") {
+        topColor = "#2c3c60";
+        strokeColor = "rgba(125, 211, 252, 0.42)";
+      } else if (tile === "F") {
+        topColor = "rgba(56, 189, 248, 0.24)";
+        leftColor = "rgba(14, 116, 144, 0.34)";
+        rightColor = "rgba(8, 76, 102, 0.38)";
+        strokeColor = "rgba(125, 211, 252, 0.78)";
+      } else if (tile === "A") {
+        topColor = "#423320";
+        strokeColor = "rgba(251, 191, 36, 0.72)";
+      } else if (tile === "B") {
+        topColor = "#45222d";
+        strokeColor = "rgba(251, 113, 133, 0.72)";
+      } else if (tile === "a") {
+        topColor = "rgba(245, 158, 11, 0.55)";
+        leftColor = "rgba(180, 83, 9, 0.65)";
+        rightColor = "rgba(146, 64, 14, 0.7)";
+        strokeColor = "rgba(253, 230, 138, 0.9)";
+      } else if (tile === "b") {
+        topColor = "rgba(244, 63, 94, 0.55)";
+        leftColor = "rgba(190, 18, 60, 0.65)";
+        rightColor = "rgba(159, 18, 57, 0.7)";
+        strokeColor = "rgba(254, 205, 211, 0.9)";
+      } else if (tile === "M") {
+        topColor = "#2b295e";
+        leftColor = "#1e1b4b";
+        rightColor = "#161438";
+        strokeColor = "rgba(129, 140, 248, 0.8)";
+      } else if (tile === "I") {
+        topColor = "rgba(186, 230, 253, 0.72)";
+        leftColor = "rgba(125, 211, 252, 0.55)";
+        rightColor = "rgba(56, 189, 248, 0.45)";
+        strokeColor = "rgba(255, 255, 255, 0.85)";
+      } else if (tile === "P") {
+        topColor = "#3b1752";
+        leftColor = "#270e38";
+        rightColor = "#1b0926";
+        strokeColor = "rgba(232, 121, 249, 0.8)";
+      } else if (tile === "G") {
+        topColor = "#0f2e2b";
+        leftColor = "#091f1d";
+        rightColor = "#061514";
+        strokeColor = "rgba(52, 211, 153, 0.8)";
+      }
+
+      // Left side
+      ctx.beginPath();
+      ctx.moveTo(p.x - w / 2, p.y);
+      ctx.lineTo(p.x, p.y + h / 2);
+      ctx.lineTo(p.x, p.y + h / 2 + depth);
+      ctx.lineTo(p.x - w / 2, p.y + depth);
+      ctx.closePath();
+      ctx.fillStyle = leftColor;
+      ctx.fill();
+
+      // Right side
+      ctx.beginPath();
+      ctx.moveTo(p.x + w / 2, p.y);
+      ctx.lineTo(p.x, p.y + h / 2);
+      ctx.lineTo(p.x, p.y + h / 2 + depth);
+      ctx.lineTo(p.x + w / 2, p.y + depth);
+      ctx.closePath();
+      ctx.fillStyle = rightColor;
+      ctx.fill();
+
+      // Top face
+      drawDiamond(p.x, p.y, w, h, topColor, strokeColor, 1.2);
+
+      // Tile icons & details
+      const pulse = 0.5 + 0.5 * Math.sin(time * 0.006);
+      if (tile === "F") {
+        ctx.strokeStyle = "rgba(186, 230, 253, 0.6)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(p.x - w * 0.22, p.y - h * 0.06);
+        ctx.lineTo(p.x + w * 0.04, p.y + h * 0.02);
+        ctx.lineTo(p.x + w * 0.18, p.y - h * 0.12);
+        ctx.moveTo(p.x + w * 0.04, p.y + h * 0.02);
+        ctx.lineTo(p.x - w * 0.06, p.y + h * 0.22);
+        ctx.stroke();
+      } else if (tile === "A") {
+        drawDiamond(p.x, p.y, w * 0.56, h * 0.56, ba ? "#fbbf24" : `rgba(245,158,11,${0.55 + pulse * 0.3})`, "#fef3c7", 1.3);
+      } else if (tile === "B") {
+        drawDiamond(p.x, p.y, w * 0.56, h * 0.56, bb ? "#fb7185" : `rgba(244,63,94,${0.55 + pulse * 0.3})`, "#ffe4e6", 1.3);
+      } else if (tile === "M") {
+        drawDiamond(p.x, p.y, w * (0.42 + pulse * 0.14), h * (0.42 + pulse * 0.14), null, "rgba(165, 180, 252, 0.85)", 1.6);
+        drawDiamond(p.x, p.y, w * 0.22, h * 0.22, "#818cf8", "#e0e7ff", 1);
+      } else if (tile === "I") {
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(p.x - w * 0.18, p.y + h * 0.08);
+        ctx.lineTo(p.x + w * 0.12, p.y - h * 0.16);
+        ctx.moveTo(p.x - w * 0.04, p.y + h * 0.16);
+        ctx.lineTo(p.x + w * 0.2, p.y - h * 0.04);
+        ctx.stroke();
+      } else if (tile === "P") {
+        drawDiamond(p.x, p.y, w * 0.62, h * 0.62, "#1e0a2e", `rgba(232,121,249,${0.6 + pulse * 0.4})`, 1.8);
+        drawDiamond(p.x, p.y, w * (0.3 + pulse * 0.12), h * (0.3 + pulse * 0.12), "rgba(217,70,239,0.35)", "#f5d0fe", 1.2);
+      } else if (tile === "G") {
+        drawDiamond(p.x, p.y, w * 0.68, h * 0.68, "#020617", `rgba(52,211,153,${0.65 + pulse * 0.35})`, 2);
+        drawDiamond(p.x, p.y, w * (0.36 + pulse * 0.12), h * (0.36 + pulse * 0.12), null, "rgba(110,231,183,0.75)", 1.3);
+      }
+    }
+
+    /**
+     * High-contrast translucent glass half:
+     * - Heavy half: gold-tinted edges + glowing metallic golden sphere
+     * - Hollow half: crisp cyan edges
+     */
+    function drawGlassHalf(gx, gy, z, hasBall, alpha = 1) {
+      const p = gridToIso(gx, gy, z);
+      const w = iso.tileW * 0.86;
+      const h = iso.tileH * 0.86;
+      const bh = iso.blockH;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      const edgeColor = hasBall ? "rgba(251, 191, 36, 0.92)" : "rgba(56, 189, 248, 0.88)";
+      const edgeTop   = hasBall ? "rgba(254, 243, 199, 0.95)" : "rgba(186, 230, 253, 0.92)";
+      const faceLeft  = hasBall ? "rgba(245, 158, 11, 0.17)" : "rgba(56, 189, 248, 0.12)";
+      const faceRight = hasBall ? "rgba(217, 119, 6, 0.14)" : "rgba(14, 165, 233, 0.09)";
+      const faceTop   = hasBall ? "rgba(253, 230, 138, 0.22)" : "rgba(186, 230, 253, 0.16)";
+
+      // Back vertical rib
+      ctx.strokeStyle = hasBall ? "rgba(251, 191, 36, 0.35)" : "rgba(56, 189, 248, 0.32)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - h / 2);
+      ctx.lineTo(p.x, p.y - h / 2 - bh);
+      ctx.stroke();
+
+      // Base diamond
+      drawDiamond(p.x, p.y, w, h, hasBall ? "rgba(251,191,36,0.12)" : "rgba(56,189,248,0.06)", edgeColor, 1.1);
+
+      // Glowing metallic golden sphere inside heavy half
+      if (hasBall) {
+        const bx = p.x;
+        const by = p.y - bh * 0.48;
+        const radius = iso.tileW * 0.24;
+
+        // Inner glow aura
+        const aura = ctx.createRadialGradient(bx, by, radius * 0.3, bx, by, radius * 1.45);
+        aura.addColorStop(0, "rgba(251, 191, 36, 0.45)");
+        aura.addColorStop(1, "rgba(251, 191, 36, 0)");
+        ctx.beginPath();
+        ctx.arc(bx, by, radius * 1.45, 0, Math.PI * 2);
+        ctx.fillStyle = aura;
+        ctx.fill();
+
+        // Ground shadow inside cube
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y - 2, radius * 0.9, radius * 0.42, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(2, 6, 23, 0.55)";
+        ctx.fill();
+
+        // Golden metallic sphere
+        const grad = ctx.createRadialGradient(
+          bx - radius * 0.35, by - radius * 0.35, radius * 0.08,
+          bx, by, radius
+        );
+        grad.addColorStop(0, "#ffffff");
+        grad.addColorStop(0.22, "#fef08a");
+        grad.addColorStop(0.58, "#f59e0b");
+        grad.addColorStop(0.88, "#92400e");
+        grad.addColorStop(1, "#451a03");
+
+        ctx.beginPath();
+        ctx.arc(bx, by, radius, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = "rgba(254, 243, 199, 0.65)";
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+      }
+
+      // Front-left face
+      ctx.beginPath();
+      ctx.moveTo(p.x - w / 2, p.y);
+      ctx.lineTo(p.x, p.y + h / 2);
+      ctx.lineTo(p.x, p.y + h / 2 - bh);
+      ctx.lineTo(p.x - w / 2, p.y - bh);
+      ctx.closePath();
+      ctx.fillStyle = faceLeft;
+      ctx.fill();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Front-right face
+      ctx.beginPath();
+      ctx.moveTo(p.x + w / 2, p.y);
+      ctx.lineTo(p.x, p.y + h / 2);
+      ctx.lineTo(p.x, p.y + h / 2 - bh);
+      ctx.lineTo(p.x + w / 2, p.y - bh);
+      ctx.closePath();
+      ctx.fillStyle = faceRight;
+      ctx.fill();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Top face
+      drawDiamond(p.x, p.y - bh, w, h, faceTop, edgeTop, 1.6);
+
+      ctx.restore();
+    }
+
+    function getRenderHalves(s) {
+      if (s.o === "U") {
+        return [
+          { gx: s.x, gy: s.y, z: 0, hasBall: true },
+          { gx: s.x, gy: s.y, z: iso.blockH, hasBall: false }
+        ];
+      }
+      const cells = getOccupiedCells(s);
+      return [
+        { gx: cells[s.b].x,     gy: cells[s.b].y,     z: 0, hasBall: true },
+        { gx: cells[1 - s.b].x, gy: cells[1 - s.b].y, z: 0, hasBall: false }
+      ];
+    }
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+    // -------------------------------------------------------------------------
+    // 6. MAIN RENDER LOOP
+    // -------------------------------------------------------------------------
+    function render(now) {
+      if (!currentLevel || !state) {
+        requestAnimationFrame(render);
+        return;
+      }
+
+      const rect = canvas.parentElement.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      let displayHalves = getRenderHalves(state);
+      let blockAlpha = 1;
+      let curBA = state.ba;
+      let curBB = state.bb;
+
+      if (anim) {
+        const rawT = Math.min(1, (now - anim.startTime) / anim.duration);
+        const t = easeOutCubic(rawT);
+
+        if (anim.type === "move" || anim.type === "move-then-fall") {
+          const fromH = getRenderHalves(anim.from);
+          const toH = getRenderHalves(anim.to);
+          const arcLift = Math.sin(rawT * Math.PI) * (iso.blockH * 0.22);
+          displayHalves = [0, 1].map(i => ({
+            gx: lerp(fromH[i].gx, toH[i].gx, t),
+            gy: lerp(fromH[i].gy, toH[i].gy, t),
+            z:  lerp(fromH[i].z,  toH[i].z,  t) + arcLift,
+            hasBall: toH[i].hasBall
+          }));
+          curBA = rawT > 0.65 ? anim.to.ba : anim.from.ba;
+          curBB = rawT > 0.65 ? anim.to.bb : anim.from.bb;
+
+          if (rawT >= 1) {
+            if (anim.type === "move") {
+              state = anim.to;
+              updateStatusPill();
+              if (anim.winAfter) {
+                sound.playWin();
+                spawnParticles(state.x, state.y, "#34d399", 30);
+                anim = { type: "win", startTime: now, duration: 460, state };
+              } else {
+                anim = null;
+              }
+            } else {
+              if (anim.reason === "glass" && anim.failPos) {
+                shatteredTiles.add(`${anim.failPos.x},${anim.failPos.y}`);
+                spawnParticles(anim.failPos.x, anim.failPos.y, "#38bdf8", 24);
+                sound.playShatter();
+                showToast("Fragile Glass Shattered! Heavy ball is too heavy.", "text-cyan-300");
+              } else {
+                sound.playFall();
+                showToast("Lost Balance! Keep the heavy ball on solid ground.", "text-rose-300");
+              }
+              anim = { type: "fall", startTime: now, duration: 480, state: anim.to };
+            }
+          }
+        } else if (anim.type === "fall") {
+          const baseH = getRenderHalves(anim.state);
+          const drop = rawT * rawT * 240;
+          displayHalves = baseH.map(h => ({ ...h, z: h.z - drop }));
+          blockAlpha = Math.max(0, 1 - rawT * 1.15);
+          if (rawT >= 1) {
+            shatteredTiles.clear();
+            anim = null;
+            if (history.length > 0) {
+              state = history.pop();
+              moves = Math.max(0, moves - 1);
+              document.getElementById("movesVal").textContent = moves;
+              updateStatusPill();
+            }
+          }
+        } else if (anim.type === "win") {
+          const baseH = getRenderHalves(anim.state);
+          const drop = rawT * rawT * 110;
+          displayHalves = baseH.map(h => ({ ...h, z: h.z - drop }));
+          blockAlpha = Math.max(0, 1 - rawT * 1.2);
+          if (rawT >= 1) {
+            anim = null;
+            showWinModal();
+          }
+        }
+      }
+
+      // 1. Draw all tiles in painter's order (gx + gy ascending)
+      const maxSum = currentLevel.width + currentLevel.height - 2;
+      for (let sum = 0; sum <= maxSum; sum++) {
+        for (let gy = 0; gy < currentLevel.height; gy++) {
+          const gx = sum - gy;
+          if (gx >= 0 && gx < currentLevel.width) {
+            drawTile(gx, gy, currentLevel.grid[gy][gx], now, curBA, curBB);
+          }
+        }
+      }
+
+      // 2. Floor indicators: Glowing Gold Ring under Heavy Half + Dashed Cyan Ring under Hollow Half
+      if (!anim || anim.type === "move") {
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
+        const heavyH = displayHalves.find(h => h.hasBall);
+        const hollowH = displayHalves.find(h => !h.hasBall);
+
+        if (heavyH) {
+          const hp = gridToIso(heavyH.gx, heavyH.gy, 0);
+          drawDiamond(
+            hp.x, hp.y,
+            iso.tileW * (0.8 + pulse * 0.08),
+            iso.tileH * (0.8 + pulse * 0.08),
+            "rgba(251, 191, 36, 0.14)",
+            `rgba(251, 191, 36, ${0.65 + pulse * 0.35})`,
+            2.2
+          );
+        }
+        if (hollowH && hollowH.z < 1) {
+          const ep = gridToIso(hollowH.gx, hollowH.gy, 0);
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          drawDiamond(
+            ep.x, ep.y,
+            iso.tileW * 0.8,
+            iso.tileH * 0.8,
+            "rgba(56, 189, 248, 0.08)",
+            "rgba(56, 189, 248, 0.78)",
+            1.8
+          );
+          ctx.restore();
+        }
+      }
+
+      // 3. Optimal Hint Arrow on canvas
+      if (activeHintDir && !anim) {
+        const { dx, dy } = DIR_MAP[activeHintDir];
+        const heavyH = displayHalves.find(h => h.hasBall);
+        const p1 = gridToIso(heavyH.gx, heavyH.gy, iso.blockH * 0.5);
+        const p2 = gridToIso(heavyH.gx + dx * 1.15, heavyH.gy + dy * 1.15, iso.blockH * 0.5);
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.01);
+        ctx.save();
+        ctx.strokeStyle = `rgba(251, 191, 36, ${0.7 + pulse * 0.3})`;
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. Draw block halves depth-sorted
+      const sortedHalves = [...displayHalves].sort((a, b) => {
+        const da = a.gx + a.gy;
+        const db = b.gx + b.gy;
+        if (Math.abs(da - db) > 0.01) return da - db;
+        return a.z - b.z;
+      });
+      for (const h of sortedHalves) {
+        drawGlassHalf(h.gx, h.gy, h.z, h.hasBall, blockAlpha);
+      }
+
+      // 5. Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vy += 0.14;
+        pt.life -= pt.decay;
+        if (pt.life <= 0) { particles.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = pt.life;
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+        ctx.restore();
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. INTERACTIVE LEVEL EDITOR WITH LIVE BFS VERIFICATION
+    // -------------------------------------------------------------------------
+    const EDITOR_TILES = [
+      { ch: ".", label: "Solid",    color: "bg-slate-600 border-slate-400" },
+      { ch: " ", label: "Void",     color: "bg-slate-950 border-slate-700" },
+      { ch: "S", label: "Start",    color: "bg-sky-700 border-sky-300" },
+      { ch: "G", label: "Goal",     color: "bg-emerald-600 border-emerald-300" },
+      { ch: "F", label: "Glass",    color: "bg-cyan-500/40 border-cyan-300" },
+      { ch: "A", label: "Switch A", color: "bg-amber-500 border-amber-200" },
+      { ch: "a", label: "Bridge A", color: "bg-amber-500/40 border-amber-300" },
+      { ch: "B", label: "Switch B", color: "bg-rose-500 border-rose-200" },
+      { ch: "b", label: "Bridge B", color: "bg-rose-500/40 border-rose-300" },
+      { ch: "M", label: "Magnet",   color: "bg-indigo-500 border-indigo-200" },
+      { ch: "I", label: "Ice",      color: "bg-sky-200 border-white text-slate-900" },
+      { ch: "#", label: "Bumper",   color: "bg-slate-300 border-slate-500 text-slate-900" },
+      { ch: "P", label: "Portal",   color: "bg-fuchsia-500 border-fuchsia-200" }
+    ];
+
+    let edCols = 7, edRows = 5;
+    let edGrid = [
+      "S..F...".split(""),
+      "...F...".split(""),
+      "...F..G".split(""),
+      "       ".split(""),
+      "       ".split("")
+    ];
+    let edBrush = ".";
+    let edPainting = false;
+
+    function renderEditorPalette() {
+      const pal = document.getElementById("editorPalette");
+      pal.innerHTML = "";
+      EDITOR_TILES.forEach(t => {
+        const btn = document.createElement("button");
+        const active = edBrush === t.ch;
+        btn.className = `btn-game px-2 py-1.5 rounded-lg text-[11px] font-semibold border flex items-center gap-1.5 ${
+          active ? "bg-cyan-500/25 border-cyan-300 text-white" : "bg-slate-900/80 border-slate-700/70 text-slate-300 hover:bg-slate-800"
+        }`;
+        btn.innerHTML = `<span class="w-3.5 h-3.5 rounded-sm border shrink-0 flex items-center justify-center text-[9px] font-mono-num font-bold ${t.color}">${t.ch === " " ? "" : t.ch}</span><span class="truncate">${t.label}</span>`;
+        btn.onclick = () => { edBrush = t.ch; renderEditorPalette(); };
+        pal.appendChild(btn);
+      });
+    }
+
+    function paintEditorCell(x, y) {
+      if (edBrush === "S" || edBrush === "G") {
+        // Ensure unique Start / Goal
+        for (let r = 0; r < edRows; r++) {
+          for (let c = 0; c < edCols; c++) {
+            if (edGrid[r][c] === edBrush) edGrid[r][c] = ".";
+          }
+        }
+      }
+      edGrid[y][x] = edBrush;
+      renderEditorGrid();
+      verifyEditorLevel();
+    }
+
+    function renderEditorGrid() {
+      const container = document.getElementById("editorGrid");
+      container.style.gridTemplateColumns = `repeat(${edCols}, minmax(28px, 38px))`;
+      container.innerHTML = "";
+      document.getElementById("editorColsVal").textContent = edCols;
+      document.getElementById("editorRowsVal").textContent = edRows;
+
+      for (let y = 0; y < edRows; y++) {
+        for (let x = 0; x < edCols; x++) {
+          const ch = edGrid[y][x];
+          const meta = EDITOR_TILES.find(t => t.ch === ch) || EDITOR_TILES[1];
+          const cell = document.createElement("div");
+          cell.className = `w-8 h-8 sm:w-9 sm:h-9 rounded-md border flex items-center justify-center font-mono-num text-xs font-bold cursor-pointer transition hover:scale-105 ${meta.color}`;
+          cell.textContent = ch === " " ? "" : ch;
+          cell.onmousedown = () => { edPainting = true; paintEditorCell(x, y); };
+          cell.onmouseenter = () => { if (edPainting) paintEditorCell(x, y); };
+          container.appendChild(cell);
+        }
+      }
+    }
+
+    function buildEditorLevel() {
+      return parseLevel({
+        name: document.getElementById("editorName").value.trim() || "Custom Level",
+        hint: "Custom puzzle created in the BALLAST Level Editor.",
+        rows: edGrid.map(r => r.join(""))
+      });
+    }
+
+    function verifyEditorLevel() {
+      const lvl = buildEditorLevel();
+      const badge = document.getElementById("editorSolveBadge");
+      if (!lvl.start || lvl.goals !== 1) {
+        badge.textContent = "✗ Needs 1 Start (S) & 1 Goal (G)";
+        badge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/40";
+        return null;
+      }
+      const sol = solveBFS(lvl);
+      if (sol) {
+        badge.textContent = `✓ Solvable in ${sol.par} moves`;
+        badge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40";
+        return { lvl, sol };
+      } else {
+        badge.textContent = "✗ Unsolvable";
+        badge.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/40";
+        return null;
+      }
+    }
+
+    function resizeEditor(newCols, newRows) {
+      edCols = Math.max(3, Math.min(12, newCols));
+      edRows = Math.max(3, Math.min(10, newRows));
+      const next = [];
+      for (let y = 0; y < edRows; y++) {
+        const row = [];
+        for (let x = 0; x < edCols; x++) {
+          row.push(edGrid[y] && edGrid[y][x] !== undefined ? edGrid[y][x] : " ");
+        }
+        next.push(row);
+      }
+      edGrid = next;
+      renderEditorGrid();
+      verifyEditorLevel();
+    }
+
+    window.addEventListener("mouseup", () => { edPainting = false; });
+
+    // -------------------------------------------------------------------------
+    // 8. INPUT & UI EVENT LISTENERS
+    // -------------------------------------------------------------------------
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA")) return;
+      const k = e.key.toLowerCase();
+      if (k === "arrowup" || k === "w")    { e.preventDefault(); attemptMove("up"); }
+      else if (k === "arrowdown" || k === "s")  { e.preventDefault(); attemptMove("down"); }
+      else if (k === "arrowleft" || k === "a")  { e.preventDefault(); attemptMove("left"); }
+      else if (k === "arrowright" || k === "d") { e.preventDefault(); attemptMove("right"); }
+      else if (k === "z") { e.preventDefault(); undoMove(); }
+      else if (k === "r") { e.preventDefault(); loadLevelObject(currentLevel, currentCampaignIdx, isTestingEditor); }
+      else if (k === "h") { e.preventDefault(); triggerHint(); }
+      else if (k === "m") { e.preventDefault(); toggleMute(); }
+    });
+
+    // Touch swipe on canvas
+    let touchStart = null;
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 1) touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { passive: true });
+    canvas.addEventListener("touchend", (e) => {
+      if (!touchStart || e.changedTouches.length === 0) return;
+      const dx = e.changedTouches[0].clientX - touchStart.x;
+      const dy = e.changedTouches[0].clientY - touchStart.y;
+      touchStart = null;
+      if (Math.hypot(dx, dy) < 24) return;
+      if (Math.abs(dx) > Math.abs(dy)) attemptMove(dx > 0 ? "right" : "left");
+      else attemptMove(dy > 0 ? "down" : "up");
+    }, { passive: true });
+
+    document.querySelectorAll(".dpad-btn").forEach(btn => {
+      btn.addEventListener("click", () => attemptMove(btn.dataset.dir));
+    });
+
+    function toggleMute() {
+      sound.muted = !sound.muted;
+      document.getElementById("btnMute").textContent = sound.muted ? "🔇" : "🔊";
+    }
+
+    // HUD Buttons
+    document.getElementById("btnUndo").onclick = undoMove;
+    document.getElementById("btnRestart").onclick = () => loadLevelObject(currentLevel, currentCampaignIdx, isTestingEditor);
+    document.getElementById("btnHint").onclick = triggerHint;
+    document.getElementById("btnMute").onclick = toggleMute;
+
+    // Level Dropdown
+    document.getElementById("btnLevelMenu").onclick = (e) => {
+      e.stopPropagation();
+      document.getElementById("levelDropdown").classList.toggle("hidden");
+    };
+    window.addEventListener("click", (e) => {
+      const dd = document.getElementById("levelDropdown");
+      if (!dd.classList.contains("hidden") && !dd.contains(e.target)) dd.classList.add("hidden");
+    });
+
+    // Help Modal
+    document.getElementById("btnHelp").onclick = () => document.getElementById("helpModal").classList.remove("hidden");
+    document.getElementById("btnCloseHelp").onclick = () => document.getElementById("helpModal").classList.add("hidden");
+    document.getElementById("btnGotIt").onclick = () => document.getElementById("helpModal").classList.add("hidden");
+
+    // Win Modal
+    document.getElementById("btnReplayWin").onclick = () => loadLevelObject(currentLevel, currentCampaignIdx, isTestingEditor);
+    document.getElementById("btnNextLevel").onclick = () => {
+      if (isTestingEditor) {
+        document.getElementById("winModal").classList.add("hidden");
+        document.getElementById("editorModal").classList.remove("hidden");
+      } else if (currentCampaignIdx !== null) {
+        loadCampaignLevel((currentCampaignIdx + 1) % parsedCampaign.length);
+      } else {
+        loadCampaignLevel(0);
+      }
+    };
+
+    // Editor Controls
+    document.getElementById("btnEditor").onclick = () => {
+      document.getElementById("editorModal").classList.remove("hidden");
+      renderEditorPalette();
+      renderEditorGrid();
+      verifyEditorLevel();
+    };
+    document.getElementById("btnCloseEditor").onclick = () => document.getElementById("editorModal").classList.add("hidden");
+    document.getElementById("btnExitTest").onclick = () => {
+      document.getElementById("editorModal").classList.remove("hidden");
+    };
+    document.getElementById("btnColMinus").onclick = () => resizeEditor(edCols - 1, edRows);
+    document.getElementById("btnColPlus").onclick  = () => resizeEditor(edCols + 1, edRows);
+    document.getElementById("btnRowMinus").onclick = () => resizeEditor(edCols, edRows - 1);
+    document.getElementById("btnRowPlus").onclick  = () => resizeEditor(edCols, edRows + 1);
+
+    document.getElementById("btnEditorClear").onclick = () => {
+      edGrid = Array.from({ length: edRows }, () => Array(edCols).fill(" "));
+      renderEditorGrid();
+      verifyEditorLevel();
+    };
+
+    document.getElementById("btnEditorTest").onclick = () => {
+      const lvl = buildEditorLevel();
+      if (!lvl.start || lvl.goals !== 1) {
+        showToast("Place 1 Start (S) and 1 Goal (G) first!", "text-rose-300");
+        return;
+      }
+      document.getElementById("editorModal").classList.add("hidden");
+      loadLevelObject(lvl, null, true);
+    };
+
+    document.getElementById("btnEditorSave").onclick = () => {
+      const lvl = buildEditorLevel();
+      if (!lvl.start || lvl.goals !== 1) {
+        showToast("Cannot save: needs 1 Start (S) and 1 Goal (G).", "text-rose-300");
+        return;
+      }
+      customLevels.push({ name: lvl.name, rows: lvl.rows });
+      saveProgress();
+      renderLevelDropdown();
+      showToast(`Saved "${lvl.name}" to Local Storage!`, "text-emerald-300");
+    };
+
+    document.getElementById("btnEditorCopy").onclick = () => {
+      const payload = JSON.stringify({
+        name: document.getElementById("editorName").value.trim() || "Custom Level",
+        rows: edGrid.map(r => r.join(""))
+      });
+      const code = btoa(unescape(encodeURIComponent(payload)));
+      const ta = document.createElement("textarea");
+      ta.value = code;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("Level code copied to clipboard!", "text-cyan-300");
+      } catch (e) {
+        showToast("Copy failed — select manually.", "text-rose-300");
+      }
+      document.body.removeChild(ta);
+    };
+
+    document.getElementById("btnEditorImportToggle").onclick = () => {
+      document.getElementById("editorImportBox").classList.toggle("hidden");
+    };
+
+    document.getElementById("btnEditorImportApply").onclick = () => {
+      const raw = document.getElementById("editorImportInput").value.trim();
+      if (!raw) return;
+      try {
+        const decoded = JSON.parse(decodeURIComponent(escape(atob(raw))));
+        if (!Array.isArray(decoded.rows) || decoded.rows.length < 3) throw new Error("Invalid");
+        edRows = Math.min(10, Math.max(3, decoded.rows.length));
+        edCols = Math.min(12, Math.max(3, Math.max(...decoded.rows.map(r => r.length))));
+        edGrid = Array.from({ length: edRows }, (_, y) =>
+          Array.from({ length: edCols }, (_, x) => (decoded.rows[y] && decoded.rows[y][x]) || " ")
+        );
+        document.getElementById("editorName").value = decoded.name || "Imported Level";
+        document.getElementById("editorImportInput").value = "";
+        document.getElementById("editorImportBox").classList.add("hidden");
+        renderEditorGrid();
+        verifyEditorLevel();
+        showToast("Level imported!", "text-emerald-300");
+      } catch (e) {
+        showToast("Invalid level code.", "text-rose-300");
+      }
+    };
+
+    window.addEventListener("resize", updateIsoMetrics);
+
+    // Boot on window load
+    window.onload = function () {
+      loadCampaignLevel(0);
+      requestAnimationFrame(render);
+    };
+  </script>
+</body>
+</html>
